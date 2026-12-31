@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales CRM: SQL, Hadoop and Spark</title>
+<style>
+  :root { --bg:#0a0a0a; --card:#151517; --line:#2e2e33; --text:#f4f4f5; --muted:#a1a1aa; --green:#3DFFA0; --red:#fca5a5; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { margin:0; font-size:28px; }
+  h2 { margin:0 0 4px; font-size:19px; }
+  p { margin:0; }
+  .muted { color:var(--muted); font-size:14px; }
+  .grid { display:grid; gap:16px; margin-top:16px; }
+  .four { grid-template-columns:repeat(4, 1fr); }
+  .two { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px; min-width:0; }
+  .number { font-size:28px; font-weight:700; }
+  form { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }
+  label { font-size:14px; color:var(--muted); }
+  input, select { display:block; width:100%; margin-top:4px; padding:10px; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; }
+  button { padding:10px 18px; font:inherit; font-weight:600; color:#04130b; background:var(--green); border:0; border-radius:6px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  :focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+  form button { grid-column:1 / -1; }
+  .card > button { margin-top:16px; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; font-variant-numeric:tabular-nums; }
+  th, td { padding:9px 8px; text-align:left; border-bottom:1px solid var(--line); }
+  th { font-size:14px; font-weight:500; color:var(--muted); background:var(--card); position:sticky; top:0; }
+  .right { text-align:right; }
+  .scroll { max-height:420px; overflow:auto; }
+  .won { color:var(--green); } .lost { color:var(--red); }
+  .result { margin-top:16px; }
+  .result h3 { margin:16px 0 8px; font-size:15px; }
+  .row { display:grid; grid-template-columns:80px 1fr 90px; gap:10px; align-items:center; margin-bottom:8px; font-variant-numeric:tabular-nums; }
+  .bar { height:14px; background:var(--green); border-radius:3px; }
+  .error { color:var(--red); white-space:pre-wrap; overflow-wrap:anywhere; }
+  @media (max-width:760px) { .two { grid-template-columns:minmax(0, 1fr); } .four { grid-template-columns:1fr 1fr; } .number { font-size:22px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sales CRM</h1>
+  <p class="muted">PostgreSQL stores the deals. Hadoop and Spark analyze them.</p>
+
+  <div class="grid four">
+    <div class="card"><p class="muted">Total deals</p><p class="number">{{ "{:,}".format(total) }}</p></div>
+    <div class="card"><p class="muted">Deals won</p><p class="number">{{ "{:,}".format(won) }}</p></div>
+    <div class="card"><p class="muted">Win rate</p><p class="number">{{ win_rate }}%</p></div>
+    <div class="card"><p class="muted">Revenue</p><p class="number">{{ "{:,.0f}".format(revenue) }}</p></div>
+  </div>
+
+  <div class="grid two">
+    <section class="card">
+      <h2>Hadoop MapReduce</h2>
+      <p class="muted">Counts the deals won by each salesperson.</p>
+      <button data-job="hadoop">Run Hadoop</button>
+      <div class="result" id="hadoop" aria-live="polite"></div>
+    </section>
+    <section class="card">
+      <h2>Apache Spark</h2>
+      <p class="muted">Finds revenue per salesperson and the best lead source.</p>
+      <button data-job="spark">Run Spark</button>
+      <div class="result" id="spark" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <div class="grid two">
+    <section class="card">
+      <h2>Add a deal</h2>
+      <p class="muted">Saved in PostgreSQL. Run Hadoop or Spark again to include it.</p>
+      <form method="post" action="/deals">
+        <label>Salesperson
+          <select name="salesperson">{% for id, name in people %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select>
+        </label>
+        <label>Source
+          <select name="source">{% for source in sources %}<option>{{ source }}</option>{% endfor %}</select>
+        </label>
+        <label>Value <input name="value" type="number" min="1" max="1000000000" required></label>
+        <label>Status
+          <select name="status"><option>won</option><option>lost</option></select>
+        </label>
+        <button>Save deal</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Sales report</h2>
+      <p class="muted">From the SQL view sales_report. The trigger has logged {{ "{:,}".format(logged) }} deals.</p>
+      <table>
+        <tr><th>Salesperson</th><th class="right">Deals won</th><th class="right">Revenue</th></tr>
+        {% for name, count, money in report %}
+        <tr><td>{{ name }}</td><td class="right">{{ "{:,}".format(count) }}</td><td class="right">{{ "{:,.0f}".format(money) }}</td></tr>
+        {% endfor %}
+      </table>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Latest deals</h2>
+    <p class="muted">The newest 50 deals in the database.</p>
+    <div class="scroll" tabindex="0">
+      <table>
+        <tr><th>ID</th><th>Salesperson</th><th>Source</th><th class="right">Value</th><th>Status</th></tr>
+        {% for id, name, source, value, status in deals %}
+        <tr><td>{{ id }}</td><td>{{ name }}</td><td>{{ source }}</td><td class="right">{{ "{:,.0f}".format(value) }}</td><td class="{{ status }}">{{ status }}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+function add(parent, tag, text, className) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (className) el.className = className;
+  parent.append(el);
+  return el;
+}
+
+function showBars(box, title, rows) {
+  add(box, "h3", title);
+  const biggest = Math.max(...rows.map(r => r[1]));
+  for (const [name, number] of rows) {
+    const row = add(box, "div", "", "row");
+    add(row, "span", name);
+    const track = add(row, "div", "");
+    add(track, "div", "", "bar").style.width = (100 * number / biggest) + "%";
+    add(row, "span", number.toLocaleString("en-US"), "right");
+  }
+}
+
+const buttons = document.querySelectorAll("button[data-job]");
+buttons.forEach(button => button.onclick = async () => {
+  const job = button.dataset.job;
+  const box = document.getElementById(job);
+  buttons.forEach(b => b.disabled = true);
+  box.replaceChildren();
+  add(box, "p", "Running, this can take up to a minute...", "muted");
+  try {
+    const data = await (await fetch("/run/" + job, { method: "POST" })).json();
+    box.replaceChildren();
+    if (data.error) {
+      add(box, "p", data.error, "error");
+    } else if (job === "hadoop") {
+      showBars(box, "Deals won per salesperson", data.won);
+    } else {
+      showBars(box, "Revenue per salesperson", data.revenue);
+      showBars(box, "Deals won per source", data.sources);
+    }
+  } catch {
+    box.replaceChildren();
+    add(box, "p", "Could not reach the server. Is start.sh still running?", "error");
+  }
+  buttons.forEach(b => b.disabled = false);
+});
+</script>
+</body>
+</html>

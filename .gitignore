@@ -1,0 +1,5 @@
+venv/
+output/
+hadoop-3.3.6/
+hadoop-3.3.6.tar.gz
+__pycache__/
