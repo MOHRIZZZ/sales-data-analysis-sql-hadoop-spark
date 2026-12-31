@@ -1,8 +1,10 @@
 This is our final project for the ADBMS course, made by Mohriz Baloch, Muhammad Haris and Muhammad Ovais.
 
-It is a small sales CRM. The deals are stored in PostgreSQL, Hadoop counts how many deals each salesperson won, and Spark finds the revenue and which source brings the most won deals. There is a simple website where you can add a deal and run Hadoop and Spark with a button.
+It is a small sales CRM. The deals are stored in PostgreSQL, Hadoop counts how many deals each salesperson won, and Spark finds the revenue and which source brings the most won deals. There is also a simple website that shows everything in one place.
 
-You can see the page online at https://mohrizzz.github.io/sales-data-analysis-sql-hadoop-spark/. The online page only shows saved results. To run Hadoop and Spark for real, use the Linux version below.
+The website is here: https://mohrizzz.github.io/sales-data-analysis-sql-hadoop-spark/
+
+The online website shows the saved results. To run Hadoop and Spark live and add deals, use the Linux version below.
 
 To run it on Ubuntu (22.04 or 24.04), type these in the terminal:
 
@@ -11,7 +13,7 @@ To run it on Ubuntu (22.04 or 24.04), type these in the terminal:
     ./setup.sh
     ./start.sh
 
-Then open http://localhost:5000 in your browser. You only need setup.sh the first time. It takes a while because Hadoop is about 700 MB. Keep the project in a folder with no spaces in its path, because Hadoop has problems with them.
+When it starts, the terminal shows the address to open in your browser. You only need setup.sh the first time. It takes a while because Hadoop is about 700 MB. Keep the project in a folder with no spaces in its path, because Hadoop has problems with them.
 
 We used 10,000 deals, which are in data/deals.csv. They are randomly generated, not real sales. Out of these, 4,052 were won: Ali won 1,386, Usman 1,365 and Sara 1,301. Ali also has the highest revenue, 7,293,308. These are the same numbers as in our report and slides.
 
