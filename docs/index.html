@@ -28,6 +28,18 @@
   .right { text-align:right; }
   .scroll { max-height:420px; overflow:auto; }
   .won { color:var(--green); } .lost { color:var(--red); }
+  dialog { width:min(400px, calc(100% - 40px)); padding:24px; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:12px; }
+  dialog::backdrop { background:rgba(0,0,0,.7); }
+  .actions { display:flex; gap:12px; margin-top:20px; }
+  .actions button { flex:1; }
+  .cancel { color:var(--text); background:var(--line); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .loading { display:flex; gap:16px; align-items:center; }
+  .spinner { flex:none; width:48px; height:48px; border:5px solid var(--line); border-top-color:var(--green); border-radius:50%; animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .steps { margin:16px 0 0; padding:0; list-style:none; color:var(--muted); font-size:15px; }
+  .steps li { padding:4px 0; }
+  .steps .done::before { content:"\2713  "; color:var(--green); }
   .result { margin-top:16px; }
   .result h3 { margin:16px 0 8px; font-size:15px; }
   .row { display:grid; grid-template-columns:80px 1fr 90px; gap:10px; align-items:center; margin-bottom:8px; font-variant-numeric:tabular-nums; }
@@ -40,7 +52,7 @@
 <main>
   <h1>Sales CRM</h1>
   <p class="muted">PostgreSQL stores the deals. Hadoop and Spark analyze them.</p>
-  <p class="muted">This online version shows saved results. The full version, which runs Hadoop and Spark live, is in the <a href="https://github.com/MOHRIZZZ/sales-data-analysis-sql-hadoop-spark">GitHub repo</a>.</p>
+  <p class="muted">This is an online demo: your browser does the same steps on the same 10,000 deals, slowed down so you can follow them. The version that runs real Hadoop and Spark is in the <a href="https://github.com/MOHRIZZZ/sales-data-analysis-sql-hadoop-spark">GitHub repo</a>.</p>
 
   <div class="grid four">
     <div class="card"><p class="muted">Total deals</p><p class="number">10,000</p></div>
@@ -53,13 +65,13 @@
     <section class="card">
       <h2>Hadoop MapReduce</h2>
       <p class="muted">Counts the deals won by each salesperson.</p>
-      <button data-job="hadoop">Show Hadoop result</button>
+      <button data-job="hadoop">Run Hadoop demo</button>
       <div class="result" id="hadoop" aria-live="polite"></div>
     </section>
     <section class="card">
       <h2>Apache Spark</h2>
       <p class="muted">Finds revenue per salesperson and the best lead source.</p>
-      <button data-job="spark">Show Spark result</button>
+      <button data-job="spark">Run Spark demo</button>
       <div class="result" id="spark" aria-live="polite"></div>
     </section>
   </div>
@@ -193,6 +205,15 @@
   </section>
 </main>
 
+<dialog id="ask" aria-labelledby="ask-title">
+  <h2 id="ask-title"></h2>
+  <p class="muted" id="ask-text"></p>
+  <div class="actions">
+    <button class="cancel" id="no">Cancel</button>
+    <button id="yes">Yes, run it</button>
+  </div>
+</dialog>
+
 <script>
 function add(parent, tag, text, className) {
   const el = document.createElement(tag);
@@ -214,19 +235,111 @@ function showBars(box, title, rows) {
   }
 }
 
-// Saved results from the Hadoop and Spark jobs on data/deals.csv
-const results = {
-  hadoop: [["Deals won per salesperson", [["Ali", 1386], ["Usman", 1365], ["Sara", 1301]]]],
-  spark: [
-    ["Revenue per salesperson", [["Ali", 7293308], ["Usman", 7004636], ["Sara", 6853157]]],
-    ["Deals won per source", [["WhatsApp", 1382], ["Email", 1377], ["LinkedIn", 1293]]],
-  ],
+// Shows the "Should I run it?" box and waits for the answer
+function ask(title, text) {
+  const box = document.getElementById("ask");
+  document.getElementById("ask-title").textContent = title;
+  document.getElementById("ask-text").textContent = text;
+  box.returnValue = "";
+  document.getElementById("yes").onclick = () => box.close("yes");
+  document.getElementById("no").onclick = () => box.close();
+  box.showModal();
+  return new Promise(done => box.onclose = () => done(box.returnValue === "yes"));
+}
+
+// Shows the spinning circle and returns the line of text next to it
+function showSpinner(box) {
+  box.replaceChildren();
+  const loading = add(box, "div", "", "loading");
+  add(loading, "div", "", "spinner");
+  const words = add(loading, "div", "");
+  add(words, "strong", "Processing, please wait...");
+  return add(words, "p", "", "muted");
+}
+
+const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000));
+const STEP_SECONDS = 5;  // 4 steps x 5 seconds = 20 seconds
+
+// Adds up numbers by name and puts the biggest first
+function addUp(pairs) {
+  const totals = {};
+  for (const [name, number] of pairs) totals[name] = (totals[name] || 0) + number;
+  return Object.entries(totals).sort((a, b) => b[1] - a[1]);
+}
+
+// Each job is a list of steps. A step does its work and returns a line of text.
+const jobs = {
+  hadoop: {
+    name: "Hadoop",
+    steps: [
+      ["Reading deals.csv", job => job.deals.length.toLocaleString("en-US") + " deals read"],
+      ["Map: marking every won deal with a 1", job => {
+        job.pairs = job.deals.filter(d => d.status === "won").map(d => [d.salesperson, 1]);
+        return "Map: " + job.pairs.length.toLocaleString("en-US") + " won deals marked";
+      }],
+      ["Sort: grouping by salesperson", job => {
+        job.pairs.sort((a, b) => a[0].localeCompare(b[0]));
+        return "Sort: " + new Set(job.pairs.map(p => p[0])).size + " salespeople grouped";
+      }],
+      ["Reduce: adding up the 1s", job => {
+        job.results = [["Deals won per salesperson", addUp(job.pairs)]];
+        return "Reduce: totals ready";
+      }],
+    ],
+  },
+  spark: {
+    name: "Spark",
+    steps: [
+      ["Loading deals.csv into memory", job => job.deals.length.toLocaleString("en-US") + " deals loaded"],
+      ["Keeping only the won deals", job => {
+        job.won = job.deals.filter(d => d.status === "won");
+        return job.won.length.toLocaleString("en-US") + " won deals kept";
+      }],
+      ["Query 1: revenue per salesperson", job => {
+        job.results = [["Revenue per salesperson", addUp(job.won.map(d => [d.salesperson, d.value]))]];
+        return "Query 1: revenue ready";
+      }],
+      ["Query 2: deals won per source", job => {
+        job.results.push(["Deals won per source", addUp(job.won.map(d => [d.source, 1]))]);
+        return "Query 2: sources ready";
+      }],
+    ],
+  },
 };
 
-document.querySelectorAll("button[data-job]").forEach(button => button.onclick = () => {
+async function loadDeals() {
+  const response = await fetch("deals.csv");
+  if (!response.ok) throw new Error("deals.csv not found");
+  return (await response.text()).trim().split("\n").slice(1).map(line => {
+    const [id, salesperson, source, value, status] = line.trim().split(",");
+    return { id, salesperson, source, value: Number(value), status };
+  });
+}
+
+const buttons = document.querySelectorAll("button[data-job]");
+buttons.forEach(button => button.onclick = async () => {
+  const { name, steps } = jobs[button.dataset.job];
+  if (!await ask("Should I run the " + name + " demo?", "It goes through all 10,000 deals and takes about 20 seconds.")) return;
+
   const box = document.getElementById(button.dataset.job);
-  box.replaceChildren();
-  for (const [title, rows] of results[button.dataset.job]) showBars(box, title, rows);
+  buttons.forEach(b => b.disabled = true);
+  const status = showSpinner(box);
+  const list = add(box, "ul", "", "steps");
+  try {
+    const job = { deals: await loadDeals() };
+    for (const [doing, work] of steps) {
+      status.textContent = doing;
+      const done = work(job);
+      await wait(STEP_SECONDS);
+      add(list, "li", done, "done");
+    }
+    box.querySelector(".loading").remove();
+    for (const [title, rows] of job.results) showBars(box, title, rows);
+  } catch {
+    box.replaceChildren();
+    add(box, "p", "Could not load the deals. Check your internet and try again.", "error");
+  }
+  buttons.forEach(b => b.disabled = false);
 });
 </script>
 </body>

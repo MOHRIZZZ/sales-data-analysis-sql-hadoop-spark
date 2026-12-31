@@ -4,7 +4,7 @@ It is a small sales CRM. The deals are stored in PostgreSQL, Hadoop counts how m
 
 The website is here: https://mohrizzz.github.io/sales-data-analysis-sql-hadoop-spark/
 
-The online website shows the saved results. To run Hadoop and Spark live and add deals, use the Linux version below.
+The online website is a demo that does the same steps in your browser on the same 10,000 deals. To run the real Hadoop and Spark and add deals, use the Linux version below.
 
 To run it on Ubuntu (22.04 or 24.04), type these in the terminal:
 
