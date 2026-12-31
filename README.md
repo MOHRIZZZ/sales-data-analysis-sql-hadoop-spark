@@ -1,55 +1,16 @@
-# Sales Data Analysis using SQL, Hadoop and Spark
+This is our final project for the ADBMS course, made by Mohriz Baloch, Muhammad Haris and Muhammad Ovais.
 
-ADBMS final project by Mohriz Baloch, Muhammad Haris and Muhammad Ovais.
+It is a small sales CRM. The deals are stored in PostgreSQL, Hadoop counts how many deals each salesperson won, and Spark finds the revenue and which source brings the most won deals. There is a simple website where you can add a deal and run Hadoop and Spark with a button.
 
-A small sales CRM. PostgreSQL stores the deals, Hadoop MapReduce counts the deals
-each salesperson won, and Spark SQL finds the revenue and the best lead source.
+To run it on Ubuntu (22.04 or 24.04), type these in the terminal:
 
-## Run it on Linux (Ubuntu 22.04 or 24.04)
+    git clone https://github.com/MOHRIZZZ/sales-data-analysis-sql-hadoop-spark.git
+    cd sales-data-analysis-sql-hadoop-spark
+    ./setup.sh
+    ./start.sh
 
-```bash
-git clone https://github.com/MOHRIZZZ/sales-data-analysis-sql-hadoop-spark.git
-cd sales-data-analysis-sql-hadoop-spark
-./setup.sh    # only the first time, installs everything
-./start.sh    # starts the website
-```
+Then open http://localhost:5000 in your browser. You only need setup.sh the first time. It takes a while because Hadoop is about 700 MB. Keep the project in a folder with no spaces in its path, because Hadoop has problems with them.
 
-Then open http://localhost:5000 and click **Run Hadoop** and **Run Spark**.
+We used 10,000 deals, which are in data/deals.csv. They are randomly generated, not real sales. Out of these, 4,052 were won: Ali won 1,386, Usman 1,365 and Sara 1,301. Ali also has the highest revenue, 7,293,308. These are the same numbers as in our report and slides.
 
-Use a folder path without spaces, because Hadoop does not handle them well.
-
-## How it works
-
-1. PostgreSQL holds 10,000 deals, loaded from `data/deals.csv`.
-2. When you click a button, the website saves the deals table as a CSV file.
-3. Hadoop or Spark reads that file and the website shows the result.
-
-## Run each part alone
-
-```bash
-psql -d sales_db              # open the database
-./hadoop/run_hadoop.sh        # Hadoop MapReduce
-./spark/run_spark.sh          # Spark SQL
-```
-
-Expected results on `data/deals.csv` (4,052 won deals):
-
-| Salesperson | Deals won (Hadoop) | Revenue (Spark) |
-|---|---|---|
-| Ali | 1,386 | 7,293,308 |
-| Usman | 1,365 | 7,004,636 |
-| Sara | 1,301 | 6,853,157 |
-
-## Files
-
-| File | What it does |
-|---|---|
-| `sales_database.sql` | Tables, constraints, trigger, view, index and example queries |
-| `load_data.sql` | Loads the 10,000 deals into PostgreSQL |
-| `data/` | The 10,000 deals and the script that made them |
-| `hadoop/` | Mapper, reducer and the script that runs them |
-| `spark/` | The two Spark SQL queries |
-| `app.py`, `templates/` | The website |
-| `Hadoop_and_Spark.py` | The original Google Colab version of the same analysis |
-
-The report and slides use the same 10,000 deals, so their numbers match.
+The database is in sales_database.sql, and load_data.sql loads the 10,000 deals into it. The mapper and reducer are in the hadoop folder, the Spark queries are in the spark folder, and the website is app.py with its page in templates. Hadoop_and_Spark.py is our first version, which runs on Google Colab.
