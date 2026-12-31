@@ -2,6 +2,8 @@ This is our final project for the ADBMS course, made by Mohriz Baloch, Muhammad 
 
 It is a small sales CRM. The deals are stored in PostgreSQL, Hadoop counts how many deals each salesperson won, and Spark finds the revenue and which source brings the most won deals. There is a simple website where you can add a deal and run Hadoop and Spark with a button.
 
+You can see the page online at https://mohrizzz.github.io/sales-data-analysis-sql-hadoop-spark/. The online page only shows saved results. To run Hadoop and Spark for real, use the Linux version below.
+
 To run it on Ubuntu (22.04 or 24.04), type these in the terminal:
 
     git clone https://github.com/MOHRIZZZ/sales-data-analysis-sql-hadoop-spark.git
@@ -13,4 +15,4 @@ Then open http://localhost:5000 in your browser. You only need setup.sh the firs
 
 We used 10,000 deals, which are in data/deals.csv. They are randomly generated, not real sales. Out of these, 4,052 were won: Ali won 1,386, Usman 1,365 and Sara 1,301. Ali also has the highest revenue, 7,293,308. These are the same numbers as in our report and slides.
 
-The database is in sales_database.sql, and load_data.sql loads the 10,000 deals into it. The mapper and reducer are in the hadoop folder, the Spark queries are in the spark folder, and the website is app.py with its page in templates. Hadoop_and_Spark.py is our first version, which runs on Google Colab.
+The database is in sales_database.sql, and load_data.sql loads the 10,000 deals into it. The mapper and reducer are in the hadoop folder, the Spark queries are in the spark folder, and the website is app.py with its page in templates. The online page is in the docs folder. Hadoop_and_Spark.py is our first version, which runs on Google Colab.
